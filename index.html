@@ -674,7 +674,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
   const MODE_HELP = {
     solo: "Just you against the quickest possible route.",
     duel: "Two players take turns on one phone.",
-    online: "Up to 8 players, each on their own phone, playing the same journeys at the same time. Online games are always Classic on Easy, with the lines at each station shown.",
+    online: "Up to 8 players, each on their own phone, playing the same journeys at the same time. Online games are always Classic on Easy, with 1 minute a journey and the lines at each station shown.",
   };
   const GAME_HELP = {
     classic: "One journey at a time. Get as close as you can to the quickest route.",
@@ -696,7 +696,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
     return `<p>Classic or Rush hour: Classic is one journey at a time. Rush hour gives you ${RUSH_SECS} seconds to plan as many journeys as you can. Each route you lock in scores like Solo, and skipping costs nothing. In 2 player you each get ${RUSH_SECS} seconds on the same journeys and the higher score wins.</p>
           <p>Solo: ${SOLO_ROUNDS} journeys per game. Match the quickest possible route for 100 points, with 10 fewer for every minute slower. Medium scores double and Hard triple.</p>
           <p>2 player: you both get the same start and end station and take turns to plan a route in secret. The quicker valid route wins the round.</p>
-          <p>Online: Find players matches you with whoever else is looking, or one player creates a private game and shares its code with up to ${ONLINE_MAX} people. Everyone plans the same journey at the same time on their own phone. Online games are always Classic on Easy with the lines at each station shown: ${ONLINE_ROUNDS} journeys, scored like Solo, then a final leaderboard.</p>
+          <p>Online: Find players matches you with whoever else is looking, or one player creates a private game and shares its code with up to ${ONLINE_MAX} people. Everyone plans the same journey at the same time on their own phone. Online games are always Classic on Easy with 1 minute a journey and the lines at each station shown: ${ONLINE_ROUNDS} journeys, scored like Solo, then a final leaderboard.</p>
           <p>Every train leg has to be a trip one train really makes. The wrong line or the wrong branch makes the whole route invalid.</p>
           <p>With “Show lines at each station” turned off, you pick from every line. Choose one that doesn't stop where you are and the route is invalid.</p>
           <p>Routes can use the Tube, Elizabeth line, Overground and DLR. Each change of train adds ${CHANGE} minutes, and you can walk between stations.</p>`;
@@ -812,7 +812,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
 
   // ---------- Screens ----------
   // Online always shows the lines at each station and never uses practice mode.
-  function onlineDefaults() { state.level = "easy"; state.game = "classic"; state.showLines = true; state.hints = false; }
+  function onlineDefaults() { state.level = "easy"; state.game = "classic"; state.clock = 60; state.showLines = true; state.hints = false; }
   // Move a segmented control on the open setup screen to a value, with its help text.
   function pickSeg(key, val) {
     const btn = document.querySelector(`[data-action="${key}"][data-val="${val}"]`);
@@ -849,7 +849,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
       </section>
       <section class="group" id="level-sec"${state.play === "online" ? " hidden" : ""}><p class="label" id="level-l">Difficulty</p>${seg("level", "Difficulty", [["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]])}
         <p class="meta" id="level-d" aria-live="polite">${LEVEL_HELP[state.level]}</p></section>
-      <section class="group" id="clock-sec"${isRush() ? " hidden" : ""}><p class="label" id="clock-l">Time limit</p>${seg("clock", "Time limit", [[0, "None"], [60, "1 min"], [120, "2 min"]])}</section>
+      <section class="group" id="clock-sec"${isRush() || state.play === "online" ? " hidden" : ""}><p class="label" id="clock-l">Time limit</p>${seg("clock", "Time limit", [[0, "None"], [60, "1 min"], [120, "2 min"]])}</section>
       <div class="toggles" id="toggles-sec"${state.play === "online" ? " hidden" : ""}>
       <button class="toggle" role="switch" aria-checked="${state.showLines}" aria-labelledby="lines-l" aria-describedby="lines-d" data-action="lines">
         <span class="toggle-text"><b id="lines-l">Show lines at each station</b><span class="meta" id="lines-d">Turn off to pick from every line. You'll need to know which ones stop where.</span></span>
@@ -865,7 +865,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
         <input class="field" id="oname" placeholder="Your name" maxlength="18" autocomplete="off" value="${esc(state.onlineName)}" aria-labelledby="oname-l">
         <p class="meta" id="online-status" aria-live="polite">${esc(onlineStatusText())}</p>
         <button class="btn go" data-action="omatch" data-online${NET.status !== "ready" ? " disabled" : ""}>Find players</button>
-        <p class="meta" id="omatch-d">Quick matches have up to ${MM_MAX} players and 2 minutes a journey.</p>
+        <p class="meta" id="omatch-d">Quick matches have up to ${MM_MAX} players.</p>
         <p class="label">Play with friends</p>
         <button class="btn secondary" data-action="ocreate" data-online${NET.status !== "ready" ? " disabled" : ""}>Create a private game</button>
         <p class="label" id="ocode-l">Have a code?</p>
@@ -1605,7 +1605,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
         const set = P.settings;
         if (set && typeof set === "object") {
           state.level = "easy";
-          if ([0, 60, 120].includes(set.clock)) state.clock = set.clock;
+          state.clock = 60;
           state.showLines = true; state.hints = false;
           state.game = "classic";
         }
@@ -2002,7 +2002,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
     clearInterval(MM.watch); MM.watch = 0;
     if (MM.unsub) { try { MM.unsub(); } catch (e) { /* ignore */ } }
     MM.unsub = null; MM.room = null;
-    onlineDefaults(); state.clock = 120;
+    onlineDefaults();
     const ok = await createGame({ quick: { expect: invitees.length, until: Date.now() + 12000 } });
     MM.creating = false;
     if (!ok) { lobby.leave().catch(() => {}); quickMatch("Something went wrong. Still looking…"); return; }
@@ -2018,7 +2018,7 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
         <h1 class="title" tabindex="-1">Finding players</h1>
         <p class="lede" id="mm-status" aria-live="polite">${esc(mmStatusText(others))}</p></header>
       <div class="mm-pulse" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
-      <p class="meta">Classic on Easy with 2 minutes a journey. Up to ${MM_MAX} players, ${ONLINE_ROUNDS} journeys.</p>`;
+      <p class="meta">Classic on Easy with 1 minute a journey. Up to ${MM_MAX} players, ${ONLINE_ROUNDS} journeys.</p>`;
   }
 
   // ---------- Actions ----------
@@ -2098,7 +2098,9 @@ dialog.pause[open] .pause-inner { animation: pop-in var(--t-slow) var(--ease-out
         if (ds) ds.hidden = val !== "duel";
         if (os) os.hidden = val !== "online";
         if (val === "online" && !wasOnline) { onlineDefaults(); pickSeg("level", "easy"); pickSeg("game", "classic"); }
+        if (val === "online" && !wasOnline) pickSeg("clock", 60);
         for (const id of ["#game-sec", "#level-sec"]) { const sec = $(id); if (sec) sec.hidden = val === "online"; }
+        const cs = $("#clock-sec"); if (cs) cs.hidden = val === "online" || state.game === "rush";
         if (sb) { sb.hidden = val === "online"; sb.textContent = startLabel(val, state.game, playing); }
         const pd = $("#play-d"); if (pd) pd.textContent = MODE_HELP[val];
         const ts = $("#toggles-sec"); if (ts) ts.hidden = val === "online";
